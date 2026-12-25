@@ -68,7 +68,7 @@ class PageRevision
         $this->bodyJson = $bodyJson;
         $this->changeNote = $changeNote;
         $this->createdByUserId = $createdByUserId;
-        $this->checksum = hash('sha256', implode("\n---page-revision---\n", [$title, $bodyHtml, $bodyText, $bodyMarkdown ?? '', json_encode($bodyJson, JSON_THROW_ON_ERROR)]));
+        $this->refreshChecksum();
         $this->createdAt = new \DateTimeImmutable();
     }
 
@@ -94,7 +94,27 @@ class PageRevision
 
     public function setTitle(string $title): void
     {
+        if ($title === $this->title) {
+            return;
+        }
+
+        if ($this->isLocked()) {
+            throw new \LogicException('Cannot change the title of a locked page revision.');
+        }
+
         $this->title = $title;
+        $this->refreshChecksum();
+    }
+
+    private function refreshChecksum(): void
+    {
+        $this->checksum = hash('sha256', implode("\n---page-revision---\n", [
+            $this->title,
+            $this->bodyHtml,
+            $this->bodyText,
+            $this->bodyMarkdown ?? '',
+            json_encode($this->bodyJson, JSON_THROW_ON_ERROR),
+        ]));
     }
 
     public function getBodyHtml(): string
