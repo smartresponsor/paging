@@ -94,6 +94,14 @@ class PageRevision
 
     public function setTitle(string $title): void
     {
+        if ($title === $this->title) {
+            return;
+        }
+
+        if ($this->isLocked()) {
+            throw new \LogicException('Cannot change the title of a locked page revision.');
+        }
+
         $this->title = $title;
         $this->refreshChecksum();
     }

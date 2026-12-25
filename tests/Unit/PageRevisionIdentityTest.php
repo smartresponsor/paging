@@ -42,6 +42,40 @@ final class PageRevisionIdentityTest extends TestCase
         self::assertNull($page->getPublishedRevision());
     }
 
+    public function testLockedRevisionRejectsADifferentTitleAndKeepsChecksum(): void
+    {
+        $page = new Page('legal', 'legal-notice', 'Legal Notice', PageKind::Policy, 'owner-1');
+        $revision = $this->revision($page, 'Terms v1');
+        $checksum = $revision->getChecksum();
+        $lockedAt = new \DateTimeImmutable('2026-09-15T12:30:00+00:00');
+        $revision->lock('editor-1', $lockedAt);
+
+        $revision->setTitle('Terms v1');
+        self::assertSame('Terms v1', $revision->getTitle());
+        self::assertSame($checksum, $revision->getChecksum());
+
+        try {
+            $revision->setTitle('After');
+            self::fail('Expected a locked revision to reject a different title.');
+        } catch (\LogicException $exception) {
+            self::assertSame('Cannot change the title of a locked page revision.', $exception->getMessage());
+        }
+
+        self::assertTrue($revision->isLocked());
+        self::assertSame($lockedAt, $revision->lockedAt());
+        self::assertSame('editor-1', $revision->lockedBy());
+        self::assertSame('Terms v1', $revision->getTitle());
+        self::assertSame(1, $revision->getRevisionNumber());
+        self::assertSame($checksum, $revision->getChecksum());
+
+        $revision->unlock();
+        $revision->setTitle('After');
+        self::assertSame('After', $revision->getTitle());
+        self::assertNotSame($checksum, $revision->getChecksum());
+        self::assertSame(1, $revision->getRevisionNumber());
+        self::assertFalse($revision->isLocked());
+    }
+
     private function revision(Page $page, string $title): PageRevision
     {
         return new PageRevision(
